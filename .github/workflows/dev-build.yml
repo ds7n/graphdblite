@@ -477,7 +477,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         # PyO3/maturin-action drives cibuildwheel which brings its own
         # per-target Pythons, but a host Python is still needed for the
         # action's prelude. uv installs one via python-build-standalone.
@@ -522,7 +522,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         # uv handles Python install — no separate actions/setup-python step.
       - name: Build and install Python binding
         working-directory: bindings/python

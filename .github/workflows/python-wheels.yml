@@ -70,7 +70,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         # PyO3/maturin-action drives cibuildwheel (brings its own per-target
         # Pythons), but a host Python is needed for the action prelude.
 

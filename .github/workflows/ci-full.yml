@@ -56,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         # uv auto-installs the requested Python via python-build-standalone,
         # so no separate actions/setup-python step is needed.
       - name: Build and install Python binding

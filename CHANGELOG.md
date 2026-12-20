@@ -7,6 +7,26 @@ ships.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
+Dependency maintenance release. No API, query-semantics or on-disk format
+changes (schema version stays 2).
+
+### Security
+
+- **`serde` 1.0.229 (yanked) replaced by 1.0.230** and **`serde_json`
+  upgraded to 1.0.157** (RUSTSEC-2026-0649, RUSTSEC-2026-0650,
+  RUSTSEC-2026-0659). `serde_json` only reaches dev/build dependencies;
+  `serde` ships in every binding.
+- **`pin-project-lite` 0.2.18 (yanked) replaced by 0.2.19.**
+
+### Changed
+
+- **Bundled SQLite upgraded to 3.55.0** (`rusqlite` 0.43 to 0.44,
+  `libsqlite3-sys` 0.41). Affects every binding.
+- Routine dependency updates: `jiff` 1.1.1, `napi` 3.17 (Node binding),
+  `pest` 2.9.7, `anyhow` 1.0.105, plus CI action bumps.
+
 ## [0.3.0] - 2026-11-22
 
 ### Security

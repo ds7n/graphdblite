@@ -5,26 +5,6 @@ use crate::cypher::ast::{
 };
 use crate::types::Direction;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::cypher::ast::{Expr, ExprKind, LiteralValue};
-
-    #[test]
-    fn fulltext_lookup_name_for_display() {
-        let op = LogicalOp::FullTextLookup {
-            label: "Doc".into(),
-            alias: "n".into(),
-            property: "body".into(),
-            op: FullTextOp::Contains,
-            term: Expr::synthetic(ExprKind::Literal(LiteralValue::String("foo".into()))),
-            case_insensitive: false,
-            remaining_filters: None,
-        };
-        assert_eq!(op.op_name(), "FullTextLookup");
-    }
-}
-
 /// Substring-match operator backed by a fulltext index. Distinguishes
 /// the three predicate forms because anchored ops (`StartsWith`,
 /// `EndsWith`) require a position post-filter the executor applies on
@@ -416,4 +396,24 @@ pub enum AggregateFunction {
     PercentileCont,
     StDev,
     StDevP,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cypher::ast::{Expr, ExprKind, LiteralValue};
+
+    #[test]
+    fn fulltext_lookup_name_for_display() {
+        let op = LogicalOp::FullTextLookup {
+            label: "Doc".into(),
+            alias: "n".into(),
+            property: "body".into(),
+            op: FullTextOp::Contains,
+            term: Expr::synthetic(ExprKind::Literal(LiteralValue::String("foo".into()))),
+            case_insensitive: false,
+            remaining_filters: None,
+        };
+        assert_eq!(op.op_name(), "FullTextLookup");
+    }
 }

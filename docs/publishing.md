@@ -8,7 +8,7 @@ End-to-end release procedure. graphdblite ships to five places:
 | **PyPI** | `graphdblite` (Python wheels) | GitHub Actions → `pypa/gh-action-pypi-publish` |
 | **npm** | `graphdblite` (Node.js addon) | `npm publish` from `bindings/node/` |
 | **pkg.go.dev** | `github.com/ds7n/graphdblite/bindings/go` | nothing — auto-indexed from git tags |
-| **GitHub / Forgejo releases** | CLI binaries, `libgraphdblite_ffi.{so,a,dll}`, prebuilt wheels, `.node` addons | `scripts/publish-release.sh` |
+| **GitHub releases** | CLI binaries, `libgraphdblite_ffi.{so,a,dll}`, prebuilt wheels, `.node` addons | CI (`dev-build.yml`, on a `v*` tag push) |
 
 The `graphdblite` name has to be claimed on PyPI / crates.io / npm before the first release. After that, each registry is independent — you can ship a Python wheel without re-publishing the Rust crate.
 
@@ -36,10 +36,9 @@ Before any release:
    git commit -am "release: vX.Y.Z"
    git tag vX.Y.Z
    ```
-5. **Push the tag** (forgejo by default, github when ready):
+5. **Push the tag** once the release commit is on `main`:
    ```bash
-   git push                  # origin/forgejo
-   git push github vX.Y.Z    # github mirror
+   git push origin vX.Y.Z
    ```
 
 ---
@@ -219,8 +218,8 @@ so Go requires the tag to be **prefixed with the subdirectory path** —
 `bindings/go/vX.Y.Z`, *not* a bare `vX.Y.Z-go` (which Go's proxy does not
 recognize for subdirectory modules).
 
-After pushing `bindings/go/vX.Y.Z` to the GitHub mirror
-(`git push github bindings/go/vX.Y.Z`), `pkg.go.dev` indexes the module
+After pushing `bindings/go/vX.Y.Z` to GitHub
+(`git push origin bindings/go/vX.Y.Z`), `pkg.go.dev` indexes the module
 within a few minutes. Trigger indexing manually by visiting
 `https://pkg.go.dev/github.com/ds7n/graphdblite/bindings/go@vX.Y.Z`.
 
@@ -240,11 +239,10 @@ those archives must be present in the tag a Go consumer pulls.**
 
 Sequence:
 
-1. Tag `vX.Y.Z` and push to both remotes (this triggers the FFI builds):
+1. Tag `vX.Y.Z` and push it (this triggers the FFI builds):
    ```bash
    git tag vX.Y.Z
    git push origin vX.Y.Z
-   git push github vX.Y.Z
    ```
 2. Wait for CI (`.github/workflows/dev-build.yml` → `build-ffi` job) to attach
    the four FFI archives to the GitHub release:
@@ -254,8 +252,7 @@ Sequence:
    - `graphdblite-ffi-x86_64-pc-windows-gnu.zip` (MinGW — Go cgo needs `.a`)
 3. Run the populate script locally:
    ```bash
-   scripts/populate-go-libs.sh vX.Y.Z              # pulls from forgejo
-   scripts/populate-go-libs.sh --github vX.Y.Z     # pulls from github
+   scripts/populate-go-libs.sh vX.Y.Z
    ```
    It extracts each archive's `libgraphdblite_ffi.a` into
    `bindings/go/lib/<os_arch>/` and force-stages the files
@@ -266,7 +263,6 @@ Sequence:
    git commit -m "release: vX.Y.Z Go FFI libs"
    git tag -a bindings/go/vX.Y.Z -m "Go binding vX.Y.Z — see CHANGELOG.md"
    git push origin bindings/go/vX.Y.Z
-   git push github bindings/go/vX.Y.Z
    ```
 5. Users `go get github.com/ds7n/graphdblite/bindings/go@vX.Y.Z`.
 
@@ -277,12 +273,9 @@ the libs in a separate `graphdblite-go-libs` repo and pulling them via
 `go:generate`, or moving them to `git-lfs` (cgo still resolves LFS-fetched
 files at build time).
 
-**Env overrides** (populate-go-libs.sh and publish-release.sh both
-source `.env` at the repo root if present):
+**Env overrides** for a fork:
 
 ```bash
-FORGEJO_URL=https://forgejo.example.com \
-FORGEJO_OWNER=your-org FORGEJO_REPO=graphdblite \
 GITHUB_OWNER=ds7n GITHUB_REPO=graphdblite \
   scripts/populate-go-libs.sh vX.Y.Z
 ```
@@ -290,7 +283,7 @@ GITHUB_OWNER=ds7n GITHUB_REPO=graphdblite \
 **Automated path.** `.github/workflows/release-go.yml` runs on
 `release: published` (and via manual `workflow_dispatch` with a tag
 input). It downloads the FFI assets from the just-published GitHub
-release, runs `populate-go-libs.sh --github`, commits on a detached
+release, runs `populate-go-libs.sh`, commits on a detached
 HEAD off the released tag's commit, and pushes `bindings/go/vX.Y.Z`.
 The commit is *not* pushed to main — only the tag.
 
@@ -302,18 +295,6 @@ manually for the first release after a tag-push:
 
 ```bash
 gh workflow run release-go.yml -f tag=vX.Y.Z --ref main
-```
-
-Forgejo doesn't run GitHub Actions, so the Go-module tag reaches forgejo
-via mirror push (`git push origin bindings/go/vX.Y.Z` from a clone that
-already has the tag fetched from github), or run the populate flow
-manually against forgejo:
-
-```bash
-scripts/populate-go-libs.sh vX.Y.Z   # forgejo default
-git commit -m "release: vX.Y.Z Go FFI libs"
-git tag -a bindings/go/vX.Y.Z -m "Go binding vX.Y.Z — see CHANGELOG.md"
-git push origin bindings/go/vX.Y.Z
 ```
 
 ---
@@ -337,8 +318,7 @@ which runs the full 7-platform binary matrix on every tag push:
 ```bash
 # 1. Tag locally.
 git tag vX.Y.Z
-git push origin vX.Y.Z            # forgejo
-git push github vX.Y.Z            # github — triggers Build & Release
+git push origin vX.Y.Z            # triggers Build & Release
 # 2. Watch the workflow finish; it creates the GitHub release automatically.
 ```
 
@@ -347,21 +327,12 @@ git push github vX.Y.Z            # github — triggers Build & Release
 Trigger the "Build & Release" workflow via `workflow_dispatch`. It
 republishes the `dev-latest` prerelease on every manual run.
 
-**Forgejo mirror:** GitHub Actions doesn't run on forgejo. To mirror the
-binaries onto a forgejo release, download the assets from the GitHub
-release and re-upload via `scripts/publish-release.sh` (still supported
-for forgejo only):
-
-```bash
-scripts/publish-release.sh vX.Y.Z            # uploads dist/ to forgejo
-```
-
 ---
 
 ## Order of operations for a clean release
 
 1. Bump versions + CHANGELOG, commit.
-2. Tag `vX.Y.Z`, push to both remotes (`git push origin vX.Y.Z && git push github vX.Y.Z`).
+2. Tag `vX.Y.Z`, push it (`git push origin vX.Y.Z`).
 3. **GitHub Actions** (tag push fires automatically):
    - `python-wheels.yml` → builds wheel matrix, publishes to PyPI via OIDC.
    - `dev-build.yml` → builds CLI/FFI/Node/wheels across 7 platforms, creates
@@ -377,10 +348,7 @@ scripts/publish-release.sh vX.Y.Z            # uploads dist/ to forgejo
    ```
    It populates `bindings/go/lib/<os_arch>/libgraphdblite_ffi.a` and pushes
    `bindings/go/vX.Y.Z`.
-6. **Forgejo mirror** (optional): `scripts/publish-release.sh vX.Y.Z` to
-   mirror the GitHub release assets onto a forgejo release. Forgejo also
-   needs the Go-module tag pushed (`git push origin bindings/go/vX.Y.Z`).
-7. **pkg.go.dev**: nothing — auto-indexes from the `bindings/go/vX.Y.Z`
+6. **pkg.go.dev**: nothing — auto-indexes from the `bindings/go/vX.Y.Z`
    tag within a few minutes. Trigger the fetch by visiting the package URL.
 
 Verify each landed:
@@ -389,4 +357,4 @@ Verify each landed:
 - <https://pypi.org/project/graphdblite/>
 - <https://www.npmjs.com/package/graphdblite>
 - <https://pkg.go.dev/github.com/ds7n/graphdblite/bindings/go>
-- <https://github.com/ds7n/graphdblite/releases> (and Forgejo equivalent)
+- <https://github.com/ds7n/graphdblite/releases>

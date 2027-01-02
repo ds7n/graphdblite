@@ -2,40 +2,26 @@
 # Populate bindings/go/lib/<os_arch>/libgraphdblite_ffi.a from a published release.
 #
 # Usage:
-#   scripts/populate-go-libs.sh v0.1.0          # pull from Forgejo (default)
-#   scripts/populate-go-libs.sh --github v0.1.0 # pull from GitHub release instead
+#   scripts/populate-go-libs.sh v0.1.0
 #   scripts/populate-go-libs.sh --dry-run v0.1.0
 #
-# Fetches the four FFI archives for the given tag and extracts each
+# Fetches the four FFI archives from the tag's GitHub release and extracts each
 # libgraphdblite_ffi.a into bindings/go/lib/<os_arch>/. Stages the results
 # with `git add -f` so they can be committed.
 #
-# Forgejo settings — required from env when --forgejo (the default).
-# Example (typically sourced from .env at repo root):
-#   FORGEJO_URL=https://forgejo.example.com
-#   FORGEJO_OWNER=your-org   FORGEJO_REPO=graphdblite
 # GitHub settings — defaults to ds7n/graphdblite; override with:
 #   GITHUB_OWNER=your-org    GITHUB_REPO=graphdblite
+# --github is accepted and does nothing: release-go.yml passes it, also for older tags
+# whose copy of this script needs it.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 LIB_DIR="$REPO_ROOT/bindings/go/lib"
 
-# Forgejo settings — required from env when --forgejo is selected.
-# Source .env if present so callers don't have to export manually.
-if [[ -f "$REPO_ROOT/.env" ]]; then
-  # shellcheck disable=SC1090
-  source "$REPO_ROOT/.env"
-fi
-FORGEJO_URL="${FORGEJO_URL:-}"
-FORGEJO_OWNER="${FORGEJO_OWNER:-}"
-FORGEJO_REPO="${FORGEJO_REPO:-graphdblite}"
-
 # GitHub settings — override via env.
 GITHUB_OWNER="${GITHUB_OWNER:-ds7n}"
 GITHUB_REPO="${GITHUB_REPO:-graphdblite}"
 
-TARGET="forgejo"
 DRY_RUN=false
 TAG=""
 
@@ -53,8 +39,7 @@ print_help() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) print_help ;;
-    --github)  TARGET="github" ;;
-    --forgejo) TARGET="forgejo" ;;
+    --github)  ;;
     --dry-run) DRY_RUN=true ;;
     v*)        TAG="$1" ;;
     *)         err "Unknown arg: $1"; exit 1 ;;
@@ -65,17 +50,6 @@ done
 if [[ -z "$TAG" ]]; then
   err "Missing release tag (e.g. v0.1.0)"
   exit 1
-fi
-
-if [[ "$TARGET" == "forgejo" ]]; then
-  if [[ -z "$FORGEJO_URL" ]]; then
-    err "FORGEJO_URL not set — add it to .env (e.g. https://forgejo.example.com)"
-    exit 1
-  fi
-  if [[ -z "$FORGEJO_OWNER" ]]; then
-    err "FORGEJO_OWNER not set — add it to .env"
-    exit 1
-  fi
 fi
 
 # triple -> os_arch directory under bindings/go/lib
@@ -96,11 +70,7 @@ archive_ext() {
 }
 
 asset_url() {
-  local filename="$1"
-  case "$TARGET" in
-    forgejo) echo "$FORGEJO_URL/$FORGEJO_OWNER/$FORGEJO_REPO/releases/download/$TAG/$filename" ;;
-    github)  echo "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/download/$TAG/$filename" ;;
-  esac
+  echo "https://github.com/$GITHUB_OWNER/$GITHUB_REPO/releases/download/$TAG/$1"
 }
 
 run() {
@@ -111,7 +81,7 @@ run() {
   fi
 }
 
-log "Populating Go FFI libs from $TARGET release $TAG"
+log "Populating Go FFI libs from GitHub release $TAG"
 
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -168,5 +138,5 @@ echo
 log "Next steps"
 echo "  git -C \"$REPO_ROOT\" status"
 echo "  git -C \"$REPO_ROOT\" commit -m \"release: $TAG Go FFI libs\""
-echo "  git -C \"$REPO_ROOT\" tag -a \"$TAG-go\" -m \"Go FFI libs for $TAG\""
-echo "  git -C \"$REPO_ROOT\" push origin \"$TAG-go\""
+echo "  git -C \"$REPO_ROOT\" tag -a \"bindings/go/$TAG\" -m \"Go binding $TAG\""
+echo "  git -C \"$REPO_ROOT\" push origin \"bindings/go/$TAG\""
